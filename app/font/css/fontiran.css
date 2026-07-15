@@ -1,0 +1,81 @@
+﻿/**
+*
+*	Name:			IRANYekanX Font
+*	Version:			3.0
+*	Author:			Moslem Ebrahimi (moslemebrahimi.com)
+*	Created on:		Dec 20, 2018
+*	Updated on:		Dec 20, 2018
+*	Website:			http://fontiran.com
+*	Copyright:		Commercial/Proprietary Software
+--------------------------------------------------------------------------------------
+فونت ایران یکان یک نرم افزار مالکیتی محسوب می شود. جهت آگاهی از قوانین استفاده از این فونت ها لطفا به وب سایت (فونت ایران دات کام) مراجعه نمایید
+--------------------------------------------------------------------------------------
+IRANYekanX fonts are considered a proprietary software. To gain information about the laws regarding the use of these fonts, please visit www.fontiran.com 
+--------------------------------------------------------------------------------------
+This set of fonts are used in this project under the license: (.....)
+--------------------------------------------------------------------------------------
+*	
+**/
+
+@font-face {
+	font-family: iranyekanX;
+	font-style: normal;
+	font-weight: bold;
+	src: url('../fonts/Woff2/IRANYekanXFaNum-Bold.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: iranyekanX;
+	font-style: normal;
+	font-weight: 100;
+	src: url('../fonts/Woff2/IRANYekanXFaNum-Thin.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: iranyekanX;
+	font-style: normal;
+	font-weight: 300;
+	src: url('../fonts/Woff2/IRANYekanXFaNum-Light.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: iranyekanX;
+	font-style: normal;
+	font-weight: normal;
+	src: url('../fonts/Woff2/IRANYekanXFaNum-Regular.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: iranyekanX;
+	font-style: normal;
+	font-weight: 500;
+	src: url('../fonts/Woff2/IRANYekanXFaNum-Medium.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: iranyekanX;
+	font-style: normal;
+	font-weight: 600;
+	src: url('../fonts/Woff2/IRANYekanXFaNum-Medium.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: iranyekanX;
+	font-style: normal;
+	font-weight: 800;
+	src: url('../fonts/Woff2/IRANYekanXFaNum-Bold.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: iranyekanX;
+	font-style: normal;
+	font-weight: 900;
+	src: url('../fonts/Woff2/IRANYekanXFaNum-Black.woff2') format('woff2');
+}
+
+@font-face {
+	font-family: iranyekanX;
+	font-style: normal;
+	font-weight: 950;
+	src: url('../fonts/Woff2/IRANYekanXFaNum-ExtraBlack.woff2') format('woff2');
+}
