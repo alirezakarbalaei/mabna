@@ -1,7 +1,7 @@
-import type { AssetItem } from "@/redux/services/currencies/resTypes";
+import type { CurrencyItem } from "@/redux/services/currencies/resTypes";
 import type { TradeItem } from "@/redux/services/trades/resTypes";
 
-export function makeAsset(overrides: Partial<AssetItem> = {}): AssetItem {
+export function makeAsset(overrides: Partial<CurrencyItem> = {}): CurrencyItem {
   return {
     id: "1",
     entity: { id: "A", meta: { type: "instrument" } },
@@ -21,7 +21,7 @@ export function makeAsset(overrides: Partial<AssetItem> = {}): AssetItem {
       type: "instrument",
     },
     ...overrides,
-  } as AssetItem;
+  } as CurrencyItem;
 }
 
 export function makeTrade(overrides: Partial<TradeItem> = {}): TradeItem {

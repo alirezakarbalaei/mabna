@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import { CurrenciesNavbar } from "@/modules/currencies/components/CurrenciesNavbar"
 
-export default function AssetsLayout({
+export default function CurrenciesLayout({
   children,
 }: {
   children: React.ReactNode

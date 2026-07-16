@@ -5,7 +5,7 @@ import { Search, X } from "lucide-react";
 import { useStaticSearch } from "@/lib/staticSearch";
 import Link from "next/link";
 import { Separator } from "@/components/ui/separator";
-import { ChartArrowSvg } from "@/app/assets/svg/ChartArrowSvg";
+import { ChartArrowSvg } from "@/components/svg/ChartArrowSvg";
 
 export function CurrenciesNavbar() {
   const { query, setSearch, isPending } = useStaticSearch();
