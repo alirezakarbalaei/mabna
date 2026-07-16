@@ -1,200 +1,347 @@
-# Code Challenge — How It Works
+# Stock Market Dashboard — Code Challenge
 
-A deep-dive into the data flow, hooks architecture, and performance patterns across the assets table, detail page, and bidasks table.
-
----
-
-## Overview
-
-The app has two main views:
-
-**Assets List** (`/`) — 4 columns from 2 API sources:
-
-| Column           | Source  | API Endpoint |
-| ---------------- | ------- | ------------ |
-| `trade_symbol`   | Assets  | `GET /assets`|
-| `title`          | Assets  | `GET /assets`|
-| `close_price`    | Trades  | `GET /trades`|
-| `trading_value`  | Trades  | `GET /trades`|
-
-**Asset Detail** (`/assets/[id]`) — asset info, trade data, and bidasks table, all matched by entity ID.
-
-Both views use **extracted custom hooks** for their data logic:
-
-| Hook                        | Purpose                                     | Used In              |
-| --------------------------- | ------------------------------------------- | -------------------- |
-| `useMergedAssetsRows`       | Merge assets + trades, filter, sort         | `AssetsTable`        |
-| `useExtractBidaskOrders`    | Extract orders from bidasks by entity ID    | `BidasksTable`       |
+A Persian/RTL stock market dashboard built with Next.js, Redux Toolkit Query, TanStack Table/Virtual, and Tailwind CSS v4. Features an assets list with search, an asset detail page with trade data, and a bidasks (order book) table.
 
 ---
 
-## 1. Fetching Data
+## Tech Stack
 
-Two Redux Toolkit Query hooks fire in parallel:
-
-```ts
-const { data: assetsData, isLoading, isError } = useGetAssetsQuery();
-const { data: tradesData } = useGetTradesQuery();
-```
-
-Each returns a paginated response shaped as `{ items: T[] }`.
-
----
-
-## 2. The `tradesMap` — Building a Lookup Table
-
-### The Problem
-
-`assetsData.items` is an array of assets. `tradesData.items` is an array of trades. They share a common key — `entity.id` — but there's no direct reference between them.
-
-### The Solution
-
-Convert the trades array into a **`Map<string, {...}>`** for instant O(1) lookups. This logic lives in `hooks/useMergedAssetsRows.ts`:
-
-```ts
-const tradesMap = useMemo(() => {
-  const map = new Map<string, { close_price: number; trading_value: number }>();
-  for (const trade of tradesData?.items ?? []) {
-    map.set(trade.entity.id, {
-      close_price: trade.value.close_price,
-      trading_value: trade.value.value,
-    });
-  }
-  return map;
-}, [tradesData]);
-```
-
-### Before → After
-
-```
-Trades Array (before):
-[
-  { entity: { id: "A" }, value: { close_price: 100, value: 5000 } },
-  { entity: { id: "B" }, value: { close_price: 200, value: 8000 } },
-]
-
-Map (after):
-"A" → { close_price: 100, trading_value: 5000 }
-"B" → { close_price: 200, trading_value: 8000 }
-```
-
-### Why a Map?
-
-| Approach       | Lookup Cost     | Total Cost (n assets, m trades) |
-| -------------- | --------------- | ------------------------------- |
-| Array `find()` | O(m) per lookup | O(n × m)                        |
-| `Map.get()`    | O(1) per lookup | O(n + m)                        |
-
-For 500 assets × 500 trades: **250,000 vs 1,000 operations**. See [Section 6 — Big O Notation](#6-big-o-notation--understanding-time-complexity) for a detailed breakdown of why this matters.
+| Layer | Technology | Version |
+| ----- | ---------- | ------- |
+| Framework | Next.js | 16.2.10 |
+| UI Library | React | 19.2.4 |
+| Language | TypeScript | ^5 (strict mode) |
+| Styling | Tailwind CSS v4 | ^4 (CSS-first config) |
+| UI Components | shadcn (base-nova) | v4 with `@base-ui/react` |
+| State Management | Redux Toolkit + RTK Query | ^2.12.0 |
+| Table | `@tanstack/react-table` | ^8.21.3 |
+| Virtualization | `@tanstack/react-virtual` | ^3.14.6 |
+| Icons | lucide-react | ^1.24.0 |
+| Testing | Vitest + jsdom | ^4.1.10 |
+| Linting | ESLint 9 (flat config) | ^9 |
+| Font | IRANYekanX (local woff2) | Persian/Farsi |
+| Direction | RTL | Persian UI (`lang="fa"`, `dir="rtl"`) |
 
 ---
 
-## 3. The `rows` — Merging, Filtering & Sorting
+## Getting Started
 
-This entire pipeline lives in `hooks/useMergedAssetsRows.ts` and is used by `AssetsTable` as a single hook call:
+### Prerequisites
 
-```ts
-const rows = useMergedAssetsRows(assetsData, tradesData, search);
+- Node.js 18+
+- npm, yarn, or pnpm
+
+### Install
+
+```bash
+npm install
 ```
 
-The hook internally runs three steps:
+### Environment Variables
 
-```ts
-const rows = useMemo(() => {
-  const query = search.trim().toLowerCase();
-
-  return (assetsData?.items ?? [])
-    .map((asset) => {          // Step A: Merge
-      const trade = tradesMap.get(asset.entity.id);
-      return {
-        ...asset,
-        close_price: trade?.close_price ?? null,
-        trading_value: trade?.trading_value ?? null,
-      };
-    })
-    .filter((row) => {         // Step B: Search
-      if (!query) return true;
-      return (
-        (row.value.trade_symbol ?? "").toLowerCase().includes(query) ||
-        (row.value.title ?? "").toLowerCase().includes(query)
-      );
-    })
-    .sort((a, b) => Number(a.id) - Number(b.id));  // Step C: Sort
-}, [assetsData, tradesMap, search]);
+```bash
+# .env
+NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
-### Step A — Data Merge
+### Development
 
-Each asset is spread (`...asset`) and extended with the looked-up trade data:
-
-```
-Asset:   { entity: { id: "A" }, value: { trade_symbol: "فولاد", title: "فولاد مبارکه" } }
-Trade:   { close_price: 100, trading_value: 5000 }
-                              ↓
-Merged:  { ...asset, close_price: 100, trading_value: 5000 }
+```bash
+npm run dev       # start dev server
+npm run build     # production build
+npm start         # start production server
+npm run lint      # run ESLint
 ```
 
-If no trade is found for an asset, `?? null` ensures the columns render as empty.
+### Testing
 
-### Step B — Search / Filter
-
-Driven by a `search` query param from the URL (`?q=...`):
-
-```ts
-const search = searchParams.get("q") ?? "";
+```bash
+npm test            # run once
+npm run test:watch  # watch mode
 ```
-
-The filter checks **both** `trade_symbol` and `title`, case-insensitively. This means typing "فولاد" in the search bar matches any row where either column contains that text.
-
-| `search` value | `trade_symbol` match? | `title` match? | Included? |
-| -------------- | --------------------- | -------------- | --------- |
-| `"فولاد"`      | ✅ `"فولاد"`          | ✅              | ✅        |
-| `"سهام"`       | ❌                    | ✅ `"سهامی"`    | ✅        |
-| `"xyz"`        | ❌                    | ❌              | ❌        |
-
-### Step C — Sort by ID
-
-```ts
-.sort((a, b) => Number(a.id) - Number(b.id))
-```
-
-A numeric ascending sort on `id`. The `id` field is a string (e.g. `"123"`), so `Number()` converts it for correct numeric ordering.
 
 ---
 
-## 4. `useMemo` — Performance Guarantees
+## Project Structure
 
-Both `tradesMap` and `rows` are wrapped in `useMemo`:
-
-```ts
-const tradesMap = useMemo(() => { ... }, [tradesData]);
-const rows       = useMemo(() => { ... }, [assetsData, tradesMap, search]);
 ```
-
-### What this prevents
-
-Without `useMemo`, **every re-render** (e.g. typing in search, parent re-render) would:
-1. Rebuild the entire trades Map (loop + set for every trade)
-2. Re-merge every asset with its trade (map + spread for every asset)
-3. Re-filter every row (includes() check for every row)
-4. Re-sort every row (comparison for every pair)
-
-### When it recalculates
-
-| Memo         | Recalculates When             |
-| ------------ | ----------------------------- |
-| `tradesMap`  | `tradesData` changes          |
-| `rows`       | `assetsData`, `tradesMap`, or `search` changes |
-
-If none of these dependencies changed, the previous result is reused — **zero work**.
-
-### Cost per keystroke
-
-Typing a search query only re-runs the `rows` memo (filter + sort). The `tradesMap` memo is skipped entirely because `tradesData` didn't change.
+├── app/
+│   ├── layout.tsx                  # root layout (RTL, font, providers, navbar)
+│   ├── page.tsx                    # home page → <AssetsTable />
+│   ├── not-found.tsx               # custom 404 page (finance-themed)
+│   ├── globals.css                 # Tailwind v4 config (CSS-first, oklch colors)
+│   └── assets/[id]/page.tsx        # asset detail page
+│
+├── components/
+│   ├── assets-table.tsx            # main assets list (merged data + virtual table)
+│   ├── bidasks-table.tsx           # order book table on detail page
+│   ├── cell-control.tsx            # universal cell renderer (locale, fallback)
+│   ├── detail-row.tsx              # label-value row for detail page
+│   ├── navbar.tsx                  # sticky navbar with debounced search
+│   ├── virtual-table.tsx           # reusable virtualized table (generic <T>)
+│   └── ui/                         # shadcn components (breadcrumb, button, separator, table)
+│
+├── hooks/
+│   ├── __testutils__/factories.ts  # shared test factories (makeAsset, makeTrade)
+│   ├── useMergedAssetsRows.ts      # merge assets + trades, filter, sort
+│   ├── useMergedAssetsRows.spec.ts
+│   ├── useExtractBidaskOrders.ts   # extract bidask orders by entity ID
+│   ├── useExtractBidaskOrders.spec.ts
+│   ├── useAssetDetail.ts           # find asset + trade by ID
+│   ├── useAssetDetail.spec.ts
+│   └── useDebouncer.ts             # debounce utilities
+│
+├── lib/
+│   ├── staticSearch.ts             # URL-based debounced search hook
+│   └── utils.ts                    # cn() + formatCurrency()
+│
+├── providers/
+│   ├── ProvidersConfig.tsx         # provider composition wrapper
+│   └── ReduxProvider.tsx           # Redux <Provider> wrapper
+│
+├── redux/
+│   ├── store.ts                    # configureStore (apiSlice reducer + middleware)
+│   ├── hooks.ts                    # typed useAppDispatch, useAppSelector
+│   └── services/
+│       ├── apiSlice.ts             # base RTK Query API slice (base URL, auth, tags)
+│       ├── index.ts                # barrel exports
+│       ├── globalApiTypes.ts       # IApiResponseShape<T>, IPAGINATION
+│       ├── assets/                 # GET /assets, GET /assets/:id
+│       ├── trades/                 # GET /trades
+│       └── bidasks/                # GET /bidasks
+│
+├── types/
+│   └── index.ts                    # shared types (EntityRef, ItemMeta, ListResponse<T>, etc.)
+│
+├── vitest.config.ts                # Vitest config (@/ alias, *.spec.ts)
+├── tsconfig.json                   # TypeScript config (strict, @/* paths)
+├── next.config.ts                  # Next.js config (default)
+└── postcss.config.mjs              # PostCSS config (@tailwindcss/postcss)
+```
 
 ---
 
-## 5. Data Flow Diagram
+## Architecture & Design Patterns
+
+### Separation of Concerns (SOC)
+
+Each layer handles exactly one responsibility:
+
+| Layer | Responsibility |
+| ----- | -------------- |
+| `redux/services/` | API calls + type definitions |
+| `hooks/` | Data transformation + business logic |
+| `components/` | Presentation + rendering |
+| `types/` | Shared type contracts |
+| `lib/` | Cross-cutting utilities |
+
+**Pure functions are separated from React hooks.** Each hook file exports both the React hook AND the pure logic functions. This is the core architectural decision of this project:
+
+```ts
+// hooks/useMergedAssetsRows.ts
+export function buildTradesMap(trades) { ... }     // pure — no React
+export function mergeAssetsRows(assets, map, q) { ... }  // pure — no React
+export function useMergedAssetsRows(...) { ... }   // React hook — uses useMemo
+```
+
+Benefits:
+- Pure functions are independently testable (no React rendering needed)
+- Logic is reusable outside of React components
+- Clear boundary between side effects (hooks) and pure computation
+
+### DRY (Don't Repeat Yourself)
+
+| Pattern | Implementation |
+| ------- | -------------- |
+| **Shared types** | `EntityRef`, `ItemMeta`, `ListResponse<T>`, `RawApiResponse<T>` in `types/index.ts` — used by all 3 API domains |
+| **Base API slice** | `apiSlice.ts` — single source for base URL, auth handling, cache tags — all 3 API slices inject into it |
+| **Generic VirtualTable** | Single `<VirtualTable<T>>` component reused by both `AssetsTable` and `BidasksTable` |
+| **CellControl** | Universal cell renderer used in both tables and the detail page |
+| **Test factories** | `makeAsset()` and `makeTrade()` shared across all 3 spec files |
+| **Provider composition** | `ProvidersConfig` — single place to add/remove providers |
+
+### Orthogonality
+
+Modules are independent and changes in one don't ripple to others:
+
+| Module | Independence |
+| ------ | ------------ |
+| `assetsApi` / `tradesApi` / `bidasksApi` | Each injects endpoints into the shared `apiSlice` without knowing about each other |
+| `useMergedAssetsRows` / `useExtractBidaskOrders` / `useAssetDetail` | Each handles a single data concern, can be mocked independently in tests |
+| `VirtualTable` | Knows nothing about the data it renders — driven entirely by `ColumnDef<T>` |
+| `useStaticSearch` | Decoupled from any specific page — works anywhere via URL params |
+
+---
+
+## API Endpoints
+
+| Endpoint | Method | Response Type | Used By |
+| -------- | ------ | ------------- | ------- |
+| `GET /assets` | GET | `RawApiResponse<AssetItem>` → `AssetListResponse` | AssetsTable, AssetDetailPage |
+| `GET /assets/:id` | GET | `AssetItem` | Available but client-side filter used instead |
+| `GET /trades` | GET | `RawApiResponse<TradeItem>` → `TradeListResponse` | AssetsTable, AssetDetailPage |
+| `GET /bidasks` | GET | `RawApiResponse<BidAskItem>` → `BidAskListResponse` | BidasksTable |
+
+All API calls go through `redux/services/apiSlice.ts`, which:
+- Sets base URL from `NEXT_PUBLIC_API_URL`
+- Handles 401/603 auth errors (redirects to `/auth/phone_number`)
+- Uses cache tags for invalidation (`ASSETS_LIST`, `TRADES_LIST`, `BIDASKS_LIST`)
+- Keeps unused data for 150 seconds
+
+---
+
+## Routes
+
+| Route | Component | Type | Description |
+| ----- | --------- | ---- | ----------- |
+| `/` | `app/page.tsx` | Server | Renders `<AssetsTable />` |
+| `/assets/[id]` | `app/assets/[id]/page.tsx` | Client | Asset detail page with trade data + bidasks |
+| `*` | `app/not-found.tsx` | Client | Finance-themed 404 page |
+
+The root layout (`app/layout.tsx`) renders:
+- `<ProvidersConfig>` — wraps Redux provider
+- `<Navbar>` — sticky search bar (in `<Suspense>`)
+- `{children}` — page content
+
+---
+
+## Search — How It Works
+
+The search system uses **URL-based debounced search** via the `useStaticSearch` hook (`lib/staticSearch.ts`):
+
+```ts
+const { query, setSearch, isPending } = useStaticSearch();
+```
+
+### Flow
+
+```
+User types → setSearch(value)
+       │
+       ▼
+useDebouncedCallback (300ms)
+       │
+       ▼
+applySearch → updates URL params
+       │
+       ├─ Home (/): router.replace('/?q=...')     ← no history entry
+       └─ Detail (/assets/[id]): router.push('/?q=...')  ← navigates to list
+       │
+       ▼
+AssetsTable reads searchParams.get("q")
+       │
+       ▼
+mergeAssetsRows filters rows by trade_symbol or title
+```
+
+### Detail page → list navigation
+
+When the user types while on `/assets/[id]`, `useStaticSearch` detects this and uses `router.push` (not `replace`) to navigate back to the list with the search query:
+
+```ts
+const isDetailPage = pathname.startsWith("/assets/");
+if (isDetailPage) {
+  router.push(`/?${params.toString()}`);    // navigates to home with query
+} else {
+  router.replace(`/?${params.toString()}`); // stays on home, replaces URL
+}
+```
+
+### Debouncing Strategy
+
+Two debounce utilities in `hooks/useDebouncer.ts`:
+
+```ts
+useDebounce<T>(value, delay)        // debounces a value (returns delayed state)
+useDebouncedCallback<T>(cb, delay)  // debounces a function call (ref-based timer)
+```
+
+Combined with `useTransition` for non-blocking UI updates — the search input stays responsive while URL params update in the background.
+
+---
+
+## Custom Hooks
+
+All data logic is extracted into custom hooks in `hooks/`:
+
+```
+hooks/
+├── __testutils__/
+│   └── factories.ts                 # makeAsset(), makeTrade() — shared test fixtures
+├── useMergedAssetsRows.ts           # merge assets + trades, filter, sort
+├── useExtractBidaskOrders.ts        # extract bidask orders by entity ID
+├── useAssetDetail.ts                # find asset + trade by ID
+├── useDebouncer.ts                  # useDebounce, useDebouncedCallback
+├── useMergedAssetsRows.spec.ts      # 10 tests
+├── useExtractBidaskOrders.spec.ts   # 6 tests
+└── useAssetDetail.spec.ts           # 7 tests
+```
+
+### `useMergedAssetsRows`
+
+```ts
+function useMergedAssetsRows(
+  assetsData: AssetListResponse | undefined,
+  tradesData: TradeListResponse | undefined,
+  search: string
+): AssetRow[]
+```
+
+Builds a `tradesMap` (O(1) lookup), merges each asset with its trade data, filters by search query, and sorts by ID.
+
+**Pure function exports:** `buildTradesMap`, `mergeAssetsRows`
+
+### `useExtractBidaskOrders`
+
+```ts
+function useExtractBidaskOrders(
+  bidasksData: BidAskListResponse | undefined,
+  assetId: string
+): BidAskOrder[]
+```
+
+Finds the bidask item matching `assetId` by `entity.id` and returns its `orders` array.
+
+**Pure function export:** `extractBidaskOrders`
+
+### `useAssetDetail`
+
+```ts
+function useAssetDetail(id: string): {
+  asset: AssetItem | null;
+  trade: TradeItem["value"] | null;
+  isLoading: boolean;
+  isError: boolean;
+}
+```
+
+Finds a single asset by top-level `item.id`, then finds its matching trade by `entity.id`. Returns both plus loading/error states from RTK Query.
+
+**Pure function exports:** `findAssetById`, `findTradeByEntityId`
+
+### `useDebouncer`
+
+```ts
+function useDebounce<T>(value: T, delay: number): T
+function useDebouncedCallback<T extends (...args: any[]) => any>(
+  callback: T, delay: number
+): T
+```
+
+Generic debounce utilities used by `useStaticSearch`.
+
+### Why Extract Hooks?
+
+| Before | After |
+| ------ | ----- |
+| Data logic mixed into components | Components only render |
+| Logic duplicated across files | Single source of truth |
+| Hard to test in isolation | Hooks are independently testable |
+| 80+ line components | ~50 line components |
+
+---
+
+## Data Flow — Assets List
 
 ```
 GET /assets          GET /trades
@@ -220,98 +367,75 @@ GET /assets          GET /trades
          rows  →  passed to <VirtualTable />
 ```
 
-> **Performance note:** Each arrow in this diagram has a cost. See [Section 6 — Big O Notation](#6-big-o-notation--understanding-time-complexity) for the full breakdown.
+### The `tradesMap` — Building a Lookup Table
 
----
-
-## 6. Big O Notation — Understanding Time Complexity
-
-Big O notation describes **how the number of operations grows** as the input size increases. It answers: *"If I double the data, how much slower does this get?"*
-
-### Common Complexities
-
-| Big O         | Name              | Growth        | Example                                    |
-| ------------- | ----------------- | ------------- | ------------------------------------------ |
-| `O(1)`        | Constant          | Flat          | `Map.get()`, array index access `arr[5]`   |
-| `O(log n)`    | Logarithmic       | Very slow     | Binary search, balanced tree lookup         |
-| `O(n)`        | Linear            | Proportional  | `Array.find()`, single loop                 |
-| `O(n log n)`  | Linearithmic     | Moderate      | Efficient sorting (merge sort, quicksort)   |
-| `O(n²)`       | Quadratic         | Explosive     | Nested loops, bubble sort                   |
-| `O(2ⁿ)`       | Exponential       | Unusable      | Brute-force subsets                         |
-
-### Visualized
-
-```
-n = input size (e.g. number of rows)
-
-O(1)        ■
-O(log n)    ■■
-O(n)        ■■■■■■■■■■
-O(n log n)  ■■■■■■■■■■■■■■■
-O(n²)       ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■
-```
-
-### Applied to This Project
-
-#### Building `tradesMap` — O(m)
+`assetsData.items` and `tradesData.items` share a common key — `entity.id` — but there's no direct reference. Converting the trades array into a **`Map<string, {...}>`** gives O(1) lookups:
 
 ```ts
-for (const trade of tradesData?.items ?? []) {
-  map.set(trade.entity.id, ...);  // O(1) per insertion
+// hooks/useMergedAssetsRows.ts
+export function buildTradesMap(trades: TradeItem[]): Map<string, TradeEntry> {
+  const map = new Map<string, TradeEntry>();
+  for (const trade of trades) {
+    map.set(trade.entity.id, {
+      close_price: trade.value.close_price,
+      trading_value: trade.value.value,
+    });
+  }
+  return map;
 }
 ```
 
-One loop through `m` trades. Each `Map.set()` is O(1). **Total: O(m).**
-
-#### Merging rows — O(n)
+### The `rows` — Merging, Filtering & Sorting
 
 ```ts
-assetsData.items.map((asset) => {
-  const trade = tradesMap.get(asset.entity.id);  // O(1) per lookup
-});
+export function mergeAssetsRows(
+  assets: AssetItem[],
+  tradesMap: Map<string, TradeEntry>,
+  search: string
+): AssetRow[] {
+  const query = search.trim().toLowerCase();
+  return assets
+    .map((asset) => {          // Step A: Merge
+      const trade = tradesMap.get(asset.entity.id);
+      return { ...asset, close_price: trade?.close_price ?? null, trading_value: trade?.trading_value ?? null };
+    })
+    .filter((row) => {         // Step B: Search
+      if (!query) return true;
+      return (
+        (row.value.trade_symbol ?? "").toLowerCase().includes(query) ||
+        (row.value.title ?? "").toLowerCase().includes(query)
+      );
+    })
+    .sort((a, b) => Number(a.id) - Number(b.id));  // Step C: Sort
+}
 ```
 
-One loop through `n` assets. Each `Map.get()` is O(1). **Total: O(n).**
+### `useMemo` — Performance Guarantees
 
-#### Naive approach (without Map) — O(n × m)
+Both `tradesMap` and `rows` are wrapped in `useMemo`:
 
-```ts
-assetsData.items.map((asset) => {
-  const trade = tradesData.items.find((t) => t.entity.id === asset.entity.id);  // O(m)
-});
-```
+| Memo | Recalculates When |
+| ---- | ----------------- |
+| `tradesMap` | `tradesData` changes |
+| `rows` | `assetsData`, `tradesMap`, or `search` changes |
 
-For each of the `n` assets, `find()` scans up to `m` trades. **Total: O(n × m).**
+Without `useMemo`, **every re-render** (typing in search, parent re-render) would rebuild the entire Map and re-merge every asset.
 
-#### Comparison at scale
+---
 
-| Rows  | O(n + m) with Map | O(n × m) without Map | Speedup    |
-| ----- | ----------------- | -------------------- | ---------- |
-| 100   | 200 ops           | 10,000 ops           | 50×        |
-| 500   | 1,000 ops         | 250,000 ops          | 250×       |
-| 1,000 | 2,000 ops         | 1,000,000 ops        | 500×       |
-| 5,000 | 10,000 ops        | 25,000,000 ops       | 2,500×     |
+## Big O Notation — Time Complexity
 
-#### Filter (search) — O(n)
+### Common Complexities
 
-```ts
-.filter((row) => {
-  return row.value.trade_symbol.includes(query) ||
-         row.value.title.includes(query);
-});
-```
+| Big O | Name | Growth | Example |
+| ----- | ---- | ------ | ------- |
+| `O(1)` | Constant | Flat | `Map.get()`, `arr[5]` |
+| `O(log n)` | Logarithmic | Very slow | Binary search |
+| `O(n)` | Linear | Proportional | `Array.find()`, single loop |
+| `O(n log n)` | Linearithmic | Moderate | Merge sort, quicksort |
+| `O(n²)` | Quadratic | Explosive | Nested loops |
 
-Checks each row once. `String.includes()` is O(k) where k is the string length, but since string length is bounded by a small constant, it's effectively O(n) overall.
-
-#### Sort — O(n log n)
-
-```ts
-.sort((a, b) => Number(a.id) - Number(b.id));
-```
-
-JavaScript's `Array.sort()` uses TimSort (or equivalent), which is O(n log n). This is the most expensive operation in the pipeline — but unavoidable for sorting.
-
-### Total Pipeline Cost
+### Applied to This Project
 
 ```
 tradesMap:  O(m)           ← build lookup table
@@ -322,249 +446,319 @@ sort:       O(n log n)     ← sort by id
 Total:      O(m + n log n)
 ```
 
-Without the Map optimization it would be:
+Without the Map optimization: **O(n × m + n log n)**
+
+| Rows | O(n + m) with Map | O(n × m) without Map | Speedup |
+| ---- | ----------------- | -------------------- | ------- |
+| 100 | 200 ops | 10,000 ops | 50× |
+| 500 | 1,000 ops | 250,000 ops | 250× |
+| 1,000 | 2,000 ops | 1,000,000 ops | 500× |
+| 5,000 | 10,000 ops | 25,000,000 ops | 2,500× |
+
+### Search Complexity
 
 ```
-merge:      O(n × m)       ← nested loop
-filter:     O(n)
-sort:       O(n log n)
-                       ─────────────
-Total:      O(n × m + n log n)   ← significantly worse
+mergeAssetsRows with search query:
+  map:    O(n)     ← merge
+  filter: O(n × k) ← k = average title/symbol length for .includes()
+  sort:   O(n log n)
+                ──────────
+  Total:  O(n × k + n log n)
 ```
 
-### Key Takeaways
+### Virtual Table — Rendering Cost
 
-1. **`Map.get()` is O(1)** — a hash table lookup is constant time regardless of size
-2. **`Array.find()` is O(m)** — it scans the array linearly until it finds a match
-3. **Building the Map costs O(m) once**, but saves O(m) **per lookup** for every subsequent access
-4. **`useMemo` ensures we pay these costs only when data changes**, not on every render
+```
+Without virtualization:  O(n) DOM nodes    ← all rows rendered
+With virtualization:     O(v) DOM nodes    ← v = visible rows + overscan
+For 10,000 rows:         ~20 DOM nodes     ← only visible rows exist
+```
 
 ---
 
-## 7. Virtual Table Rendering
+## Performance Optimizations
 
-The merged `rows` are passed to `<VirtualTable>`, which uses `@tanstack/react-virtual` for windowed rendering:
+### 1. Virtual Scrolling
 
-- Only visible rows (+ an `overscan` buffer) are rendered in the DOM
-- A spacer `<tr>` at the top and bottom maintains correct scroll height
-- Each row's `<td>` cells are rendered via `flexRender()`, which calls the `cell` function from each column definition
+The `VirtualTable` component uses `@tanstack/react-virtual` for windowed rendering:
+
+```
+Without virtualization:        With virtualization:
+┌──────────────────┐          ┌──────────────────┐
+│ Row 1            │          │ Row 1            │ ← visible
+│ Row 2            │          │ Row 2            │ ← visible
+│ Row 3            │          │ Row 3            │ ← visible
+│ ...              │          │ (spacer)         │ ← empty padding
+│ Row 10,000       │          │ ...              │
+│ (all in DOM)     │          │ (spacer)         │
+└──────────────────┘          └──────────────────┘
+  10,000 DOM nodes              ~20 DOM nodes
+```
+
+Spacer `<tr>` elements at top/bottom maintain correct scroll height. Only visible rows (+ overscan buffer) are rendered.
+
+### 2. `useMemo` for Expensive Computations
+
+| What | Why |
+| ---- | --- |
+| `tradesMap` | Avoids rebuilding the Map on every render |
+| `rows` | Avoids re-merging, re-filtering, re-sorting on every render |
+
+### 3. Debounced Search (300ms)
+
+User input doesn't trigger URL updates or data filtering on every keystroke:
+
+```
+Keystroke: f → fo → foo → food → foods
+                          ↑ 300ms delay → URL updates once
+```
+
+Combined with `useTransition` for non-blocking UI — the search input stays responsive while the URL and data update in the background.
+
+### 4. CSS Gradient Borders (Instead of `border-b`)
+
+Row separators use a CSS gradient background instead of `border-b`:
+
+```css
+background-image: linear-gradient(to left, transparent 2%, var(--color-border) 2%, var(--color-border) 98%, transparent 98%)
+```
+
+This gives a 96%-wide border without the layout overhead of full-width borders, and avoids `border-collapse` performance issues in tables.
+
+### 5. `keepUnusedDataFor: 150`
+
+RTK Query caches unused data for 150 seconds — navigating between list and detail doesn't trigger unnecessary refetches.
 
 ---
 
-## 8. Column Definitions
+## UI/UX Challenges
+
+### RTL (Right-to-Left) Layout
+
+The entire UI is built for Persian/Farsi:
+
+- **HTML attributes:** `lang="fa"`, `dir="rtl"` set in `app/layout.tsx`
+- **Font:** IRANYekanX loaded from local woff2 files (8 weights, 200-900)
+- **Persian number formatting:** `<CellControl locale="fa-IR" />` for numeric columns
+- **All labels and headers** are in Persian/Farsi
+- **Breadcrumb separator:** Uses `ChevronRightIcon` (RTL-appropriate)
+
+### Currency Formatting
+
+The `formatCurrency` utility handles large numbers with fractional notation:
+
+| Input | Output | Unit |
+| ----- | ------ | ---- |
+| `207231970000` | `207/231 B` | Billions |
+| `123456789` | `123/456 M` | Millions |
+| `5432100` | `5/432 M` | Millions |
+| `970` | `970` | Raw |
+| `-123456789` | `-123/456 M` | Negative |
+
+Values are rendered with `dir="ltr"` in `DetailRow` to prevent RTL text reordering of mixed number/letter content.
+
+### Bidirectional Text Handling
+
+In RTL layouts, the browser's bidirectional algorithm can reorder mixed-content strings (numbers + Latin letters). The `DetailRow` component forces LTR rendering on the value side:
+
+```tsx
+<span className="text-left font-medium truncate" dir="ltr">{value}</span>
+```
+
+### Virtual Table Header Alignment
+
+The `VirtualTable` supports per-column alignment via `columnDef.meta`:
 
 ```ts
-const columns = [
-  columnHelper.accessor((row) => row.value.trade_symbol, { ... }),  // blue text via cell()
-  columnHelper.accessor((row) => row.value.title, { ... }),
-  columnHelper.accessor("close_price", { ... }),                    // locale-formatted
-  columnHelper.accessor("trading_value", { ... }),                  // locale-formatted
-];
+columnHelper.accessor("bid_count", {
+  header: "دستور",
+  meta: { headerClassName: "!text-left", cellClassName: "text-left" },
+})
 ```
 
-- The first two columns use **inline accessors** to reach into `row.value.*`
-- The last two use **string accessors** (`"close_price"`) that match the merged `rows` shape directly
-- Numeric columns pass `locale="fa-IR"` to `<CellControl>` for Persian number formatting
+The `!` (important modifier) is needed because the base `text-right` class overrides `text-left` in Tailwind v4's utility ordering.
+
+### 404 Page
+
+Custom finance-themed 404 page with:
+- Declining stock chart SVG with red gradient fill
+- Large "404" number with `TrendingDown` icon overlay
+- Persian text with finance-flavored messaging
+- Navigation buttons (back + home)
+- "Market is closed" footer easter egg
 
 ---
 
-## 9. Detail Page — Asset by ID
+## Data Merging — ID Matching Pattern
+
+The project uses two different ID fields depending on context:
+
+| Data | Match On | Comparison |
+| ---- | -------- | ---------- |
+| Asset | `item.id` (top-level) | `String(item.id) === id` (URL param) |
+| Trade | `entity.id` | `String(entity.id) === String(asset.entity.id)` |
+| BidAsk | `entity.id` | `String(entity.id) === assetId` (prop) |
+
+**Key insight:** Assets use `id` to find themselves, but trades and bidasks use `entity.id` to find their parent asset. This is consistent across both the list table and the detail page.
+
+```
+Asset:  { id: "1", entity: { id: "A", ... }, ... }
+Trade:  { entity: { id: "A", ... }, value: { close_price: 100 } }
+                      ↑ matches asset.entity.id
+```
+
+---
+
+## Shared Types (`types/`)
+
+The `types/index.ts` file contains all shared foundational types to avoid repetition across the codebase:
+
+```ts
+export type EntityRef = {
+  id: string;
+  meta: { type: string };
+};
+
+export type ItemMeta = {
+  version: number;
+  state: string;
+  insert_date_time: string;
+  update_date_time: string;
+  type: string;
+};
+
+export type ListResponse<T> = { items: T[] };
+export type RawApiResponse<T> = { data: T[] };
+export type PaginationParams = { page: number; per_page: number };
+export type ObjectInputData = { id: string; title: string };
+```
+
+### How types flow
+
+```
+RawApiResponse<T>  ──transformResponse──>  ListResponse<T>
+   { data: T[] }                              { items: T[] }
+
+AssetItem  = { entity: EntityRef, meta: ItemMeta, value: {...}, ... }
+TradeItem  = { entity: EntityRef, meta: ItemMeta, value: {...}, ... }
+BidAskItem = { entity: EntityRef, meta: ItemMeta, value: {...}, ... }
+
+AssetListResponse  = ListResponse<AssetItem>
+TradeListResponse  = ListResponse<TradeItem>
+BidAskListResponse = ListResponse<BidAskItem>
+```
+
+---
+
+## Detail Page — Asset by ID
 
 **Route:** `/assets/[id]` — file at `app/assets/[id]/page.tsx`
 
-When you click a row in the assets table, you navigate to this page. It shows asset info, trade data, and a bidasks table — all matched by ID.
-
-### Fetching the Asset
-
-The page fetches the **full asset list** and filters client-side by URL param:
+Uses the `useAssetDetail` hook which encapsulates all the data lookup logic:
 
 ```ts
-const params = useParams();
-const id = params.id as string;
-
-const { data: assetsData } = useGetAssetsQuery();
-
-const asset = useMemo(() => {
-  const items = assetsData?.items ?? [];
-  return items.find((item) => String(item.id) === id) ?? null;
-}, [assetsData, id]);
+const { asset, trade, isLoading, isError } = useAssetDetail(id);
 ```
 
-> **Note:** The `id` here is `item.id` (top-level), **not** `item.entity.id`. This is a different key than what trades/bidasks use.
+### Rendering
 
-### Matching the Trade
+- **Asset info grid:** trade_symbol, title, english_trade_symbol, english_title
+- **Trade info panel:** close_price, high_price (green if ≥ 0), low_price, open_price, real_close_price, volume (formatted), value (formatted)
+- **Bidasks table:** `<BidasksTable assetId={String(asset.entity.id)} />`
 
-Once the asset is found, its `entity.id` is used to find the matching trade:
+### Volume & Value Formatting
 
-```ts
-const { data: tradesData } = useGetTradesQuery();
-
-const trade = useMemo(() => {
-  if (!asset) return null;
-  const items = tradesData?.items ?? [];
-  const matched = items.find(
-    (item) => String(item.entity.id) === String(asset.entity.id)
-  );
-  return matched?.value ?? null;
-}, [tradesData, asset]);
-```
-
-The matched trade's `.value` object provides: `close_price`, `high_price`, `low_price`, `open_price`, `real_close_price`, `volume`, `value`.
-
-### Matching the Bidasks
-
-The asset's `entity.id` is passed as a prop to `<BidasksTable>`:
+Volume and value use `formatCurrency` instead of `toLocaleString()`:
 
 ```tsx
-<BidasksTable assetId={String(asset.entity.id)} />
+<DetailRow label="حجم:"   value={formatCurrency(trade.volume)} />
+<DetailRow label="ارزش:"  value={formatCurrency(trade.value)} />
 ```
 
-Inside the component, the `useExtractBidaskOrders` hook handles the lookup:
+---
+
+## Bidasks Table — Order Book
+
+**File:** `components/bidasks-table.tsx`
+
+All data logic is delegated to `useExtractBidaskOrders`:
 
 ```ts
 const orders = useExtractBidaskOrders(bidasksData, assetId);
 ```
 
-The hook internally does:
+### Displayed Columns
 
-```ts
-const items = bidasksData?.items ?? [];
-const matched = items.find((item) => String(item.entity.id) === assetId);
-return matched?.value?.orders ?? [];
-```
+| Column | Header | Alignment | Color |
+| ------ | ------ | --------- | ----- |
+| `ask_count` | دستور | Right | Green |
+| `ask_volume` | تعداد | Right | Green |
+| `ask_price` | خرید | Right | Green |
+| `bid_price` | فروش | Right | Red |
+| `bid_volume` | تعداد | Right | Red |
+| `bid_count` | دستور | **Left** | Red |
 
-The matched bidask item's `.value.orders` is an array of `BidAskOrder` objects.
-
-### ID Matching Summary
-
-| Data    | What We Match On       | Comparison                                        |
-| ------- | ---------------------- | ------------------------------------------------- |
-| Asset   | `item.id` (top-level)  | `String(item.id) === id` (URL param)              |
-| Trade   | `entity.id`            | `String(item.entity.id) === String(asset.entity.id)` |
-| BidAsk  | `entity.id`            | `String(item.entity.id) === assetId` (prop)       |
-
-> **Key insight:** Assets use `id` to find themselves, but trades and bidasks use `entity.id` to find their parent asset. This is a consistent pattern across both the list table and the detail page.
+The last column (`bid_count`) uses `meta.headerClassName: "!text-left"` for LTR alignment.
 
 ---
 
-## 10. Bidasks Table — How It Works
+## Virtual Table
 
-**File:** `components/bidasks-table.tsx`
+The `VirtualTable` component (`components/virtual-table.tsx`) is a reusable, generic virtualized table:
 
-The component is clean — all data logic is delegated to `useExtractBidaskOrders`:
+```tsx
+<VirtualTable
+  data={rows}
+  columns={columns}
+  rowHeight={40}                   // enforced via style={{ height }}
+  height="calc(100vh - 280px)"
+  overscan={5}
+  emptyText="داده‌ای یافت نشد."
+  headerGap="12px"                 // optional gap between header and body
+  onRowClick={(row) => router.push(`/assets/${row.id}`)}
+/>
+```
+
+### Features
+
+- **Generic `<T>`** — works with any data type via `ColumnDef<T, unknown>[]`
+- **Windowed rendering** — only visible rows + overscan buffer in DOM
+- **Sticky header** — `position: sticky` with `z-10`
+- **Configurable row height** — enforced via inline `style={{ height }}` on `<tr>`
+- **Per-column alignment** — via `columnDef.meta.headerClassName` / `cellClassName`
+- **Partial-width borders** — CSS gradient background on `<tr>` (96% width)
+- **Spacer rows** — top/bottom `<tr>` elements maintain scroll height
+- **Empty state** — customizable `emptyText`
+
+---
+
+## Column Definitions
+
+### Assets Table (4 columns)
 
 ```ts
-export function BidasksTable({ assetId }: { assetId: string }) {
-  const { data: bidasksData } = useGetBidAsksQuery();
-  const orders = useExtractBidaskOrders(bidasksData, assetId);
-  // ... render VirtualTable with orders
-}
+columnHelper.accessor((row) => row.value.trade_symbol, { ... })  // blue text
+columnHelper.accessor((row) => row.value.title, { ... })
+columnHelper.accessor("close_price", { ... })                    // locale-formatted
+columnHelper.accessor("trading_value", { ... })                  // locale-formatted
 ```
 
-### Data Shape
+The first two use inline accessors to reach into `row.value.*`. The last two use string accessors that match the merged `rows` shape directly. Numeric columns pass `locale="fa-IR"` for Persian formatting.
 
-Each bidask item from the API has this structure:
-
-```
-BidAskItem:
-  entity.id        → matches the asset's entity.id
-  value.orders[]   → array of BidAskOrder objects
-
-BidAskOrder:
-  order_rank       → order level (1, 2, 3, ...)
-  bid_count        → number of buy orders
-  bid_volume       → total buy volume
-  bid_price        → buy price
-  ask_count        → number of sell orders
-  ask_volume       → total sell volume
-  ask_price        → sell price
-```
-
-### Column Definitions
-
-Only **2 of 7** available fields are displayed:
+### Bidasks Table (6 columns)
 
 ```ts
-const columns = [
-  columnHelper.accessor("order_rank", { header: "دستور" }),   // Order level
-  columnHelper.accessor("bid_count",  { header: "تعداد" }),   // Buy count
-];
-```
-
-### Full Data Flow
-
-```
-GET /bidasks
-     │
-     ▼
- bidasksData.items: [ {entity.id: "A", value: {orders: [...]}}, ... ]
-     │
-     ▼
- items.find(item => String(item.entity.id) === assetId)
-     │
-     ▼
- matched.value.orders: [ {order_rank: 1, bid_count: 50}, ... ]
-     │
-     ▼
-  <VirtualTable data={orders} columns={[order_rank, bid_count]} />
+columnHelper.accessor("ask_count",   { header: "دستور" })  // green
+columnHelper.accessor("ask_volume",  { header: "تعداد" })  // green
+columnHelper.accessor("ask_price",   { header: "خرید" })   // green
+columnHelper.accessor("bid_price",   { header: "فروش" })   // red
+columnHelper.accessor("bid_volume",  { header: "تعداد" })  // red
+columnHelper.accessor("bid_count",   { header: "دستور", meta: { headerClassName: "!text-left" } })  // red, LTR
 ```
 
 ---
 
-## 11. Custom Hooks — Extracting Data Logic
-
-All data lookup, merge, and extraction logic is extracted into custom hooks in `hooks/`:
-
-```
-hooks/
-├── useDebouncer.ts                 # debounce utilities
-├── useMergedAssetsRows.ts          # merge assets + trades, filter, sort
-├── useMergedAssetsRows.spec.ts     # vitest tests
-├── useExtractBidaskOrders.ts       # extract bidask orders by entity.id
-└── useExtractBidaskOrders.spec.ts  # vitest tests
-```
-
-### `useMergedAssetsRows`
-
-```ts
-function useMergedAssetsRows(
-  assetsData: { items: AssetItem[] } | undefined,
-  tradesData: TradeListResponse | undefined,
-  search: string
-): AssetRow[]
-```
-
-**What it does:** Builds a `tradesMap` (O(1) lookup), merges each asset with its trade data, filters by search query, and sorts by ID.
-
-**Used by:** `AssetsTable` — one line replaces 30 lines of inline logic.
-
-### `useExtractBidaskOrders`
-
-```ts
-function useExtractBidaskOrders(
-  bidasksData: BidAskListResponse | undefined,
-  assetId: string
-): BidAskOrder[]
-```
-
-**What it does:** Finds the bidask item matching `assetId` by `entity.id` and returns its `orders` array.
-
-**Used by:** `BidasksTable` — replaces the inline `extractOrders` function + `useMemo`.
-
-### Why Extract Hooks?
-
-| Before                           | After                               |
-| -------------------------------- | ----------------------------------- |
-| Data logic mixed into components | Components only render              |
-| Logic duplicated across files    | Single source of truth              |
-| Hard to test in isolation        | Hooks are independently testable    |
-| 80+ line components              | ~50 line components                 |
-
----
-
-## 12. Testing with Vitest
-
-The project uses **Vitest** for unit testing the pure logic extracted from hooks.
+## Testing with Vitest
 
 ### Running Tests
 
@@ -577,30 +771,70 @@ npm run test:watch  # watch mode
 
 Each hook exports a **pure function** alongside the React hook. The pure function contains the actual logic and is independently testable without React:
 
-| Hook                        | Pure Function Exported   | Tests                     |
-| --------------------------- | ------------------------ | ------------------------- |
-| `useMergedAssetsRows`       | `buildTradesMap`         | Map construction          |
-|                             | `mergeAssetsRows`        | Merge, filter, sort       |
-| `useExtractBidaskOrders`    | `extractBidaskOrders`    | Entity ID matching        |
+| Hook | Pure Function Exported | Tests |
+| ---- | ---------------------- | ----- |
+| `useMergedAssetsRows` | `buildTradesMap`, `mergeAssetsRows` | 10 |
+| `useExtractBidaskOrders` | `extractBidaskOrders` | 6 |
+| `useAssetDetail` | `findAssetById`, `findTradeByEntityId` | 7 |
 
-This separation means:
-- **Hooks** = pure function + `useMemo` (React integration)
-- **Tests** = pure function only (no React needed)
+**Total: 23 tests across 3 spec files.**
 
-### Test Coverage
+### Why Pure Functions?
 
-**`useMergedAssetsRows.spec.ts`** (14 tests):
-- `buildTradesMap`: keyed by entity.id, empty input, duplicate overwrite
-- `mergeAssetsRows`: merge data, null fallback, sort by id, filter by symbol/title, case-insensitive, empty/no-match search
+```
+┌─────────────────────────────────────────────┐
+│  Component (React)                          │
+│  ┌─────────────────────────────────────┐    │
+│  │  Hook (useMemo, useRef, etc.)       │    │
+│  │  ┌─────────────────────────────┐    │    │
+│  │  │  Pure Function (logic)      │ ←──┼────┤── independently testable
+│  │  └─────────────────────────────┘    │    │
+│  └─────────────────────────────────────┘    │
+└─────────────────────────────────────────────┘
+```
 
-**`useExtractBidaskOrders.spec.ts`** (3 tests):
-- Match by entity.id, no match returns empty, empty items array, string ID matching
+Pure functions have no dependencies on React, DOM, or network — they're just input → output. This makes them:
+- Fast to test (no rendering, no mocking)
+- Easy to reason about (no side effects)
+- Reusable outside of React
 
-### Example Test
+### Shared Test Factories
+
+Test fixtures are shared via `hooks/__testutils__/factories.ts`:
 
 ```ts
-import { mergeAssetsRows } from "./useMergedAssetsRows";
+import { makeAsset, makeTrade } from "./__testutils__/factories";
 
+const assets = [
+  makeAsset({ id: "1", entity: { id: "A", meta: { type: "instrument" } } }),
+  makeAsset({ id: "2", entity: { id: "B", meta: { type: "instrument" } } }),
+];
+
+const trades = [
+  makeTrade({ entity: { id: "A", meta: { type: "trade" } }, value: { close_price: 100 } as TradeItem["value"] }),
+];
+```
+
+Factory functions accept `Partial<T>` overrides and merge them with sensible defaults.
+
+### Vitest Config
+
+```ts
+// vitest.config.ts
+export default defineConfig({
+  resolve: {
+    alias: { "@": path.resolve(__dirname) },  // mirrors tsconfig @/* paths
+  },
+  test: {
+    globals: true,       // describe/it/expect available without imports
+    include: ["**/*.spec.ts"],
+  },
+});
+```
+
+### Example Tests
+
+```ts
 it("merges asset with trade data", () => {
   const rows = mergeAssetsRows(assets, tradesMap, "");
   expect(rows[0]).toMatchObject({ close_price: 100, trading_value: 5000 });
@@ -609,6 +843,20 @@ it("merges asset with trade data", () => {
 it("filters by trade_symbol", () => {
   const rows = mergeAssetsRows(assets, tradesMap, "فولاد");
   expect(rows).toHaveLength(1);
-  expect(rows[0].value.trade_symbol).toBe("فولاد");
+});
+
+it("returns null when no match", () => {
+  expect(findAssetById(assets, "99")).toBeNull();
 });
 ```
+
+---
+
+## RTL / Persian UI
+
+- **HTML attributes:** `lang="fa"`, `dir="rtl"` set in `app/layout.tsx`
+- **Font:** IRANYekanX loaded from local woff2 files with CSS variable `--font-iranyekanX`
+- **Persian number formatting:** `<CellControl locale="fa-IR" />` for numeric columns
+- **All labels and headers** are in Persian/Farsi
+- **Search input placeholder:** "جستجو نام نماد، نام شرکت" (Search symbol name, company name)
+- **Currency values:** Rendered with `dir="ltr"` to prevent RTL text reordering

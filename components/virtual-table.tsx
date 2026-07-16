@@ -16,6 +16,7 @@ interface VirtualTableProps<T> {
   height?: string;
   overscan?: number;
   emptyText?: string;
+  headerGap?: string;
   onRowClick?: (row: T) => void;
 }
 
@@ -26,6 +27,7 @@ export function VirtualTable<T>({
   height = "calc(100vh - 200px)",
   overscan = 10,
   emptyText = "نتیجه ای یافت نشد.",
+  headerGap,
   onRowClick,
 }: VirtualTableProps<T>) {
   const parentRef = useRef<HTMLDivElement>(null);
@@ -50,26 +52,39 @@ export function VirtualTable<T>({
       style={{ height }}
     >
       <table className="w-full text-sm">
-        <thead className="sticky top-0 z-10 bg-background">
+        <thead className="sticky top-0 z-10 ">
           {table.getHeaderGroups().map((headerGroup) => (
-            <tr key={headerGroup.id} className="border-b">
-              {headerGroup.headers.map((header) => (
-                <th
-                  key={header.id}
-                  className="h-10 px-2 text-right align-middle font-medium whitespace-nowrap"
-                >
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(
-                        header.column.columnDef.header,
-                        header.getContext()
-                      )}
-                </th>
-              ))}
+            <tr key={headerGroup.id} className="border bg-card ">
+              {headerGroup.headers.map((header) => {
+                const meta = header.column.columnDef.meta as
+                  | { headerClassName?: string }
+                  | undefined;
+                return (
+                  <th
+                    key={header.id}
+                    className={`h-10 px-3 text-right align-middle font-medium whitespace-nowrap ${meta?.headerClassName ?? ""}`}
+                  >
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(
+                          header.column.columnDef.header,
+                          header.getContext()
+                        )}
+                  </th>
+                );
+              })}
             </tr>
           ))}
+          {headerGap && (
+            <tr>
+              <td
+                colSpan={columns.length}
+                style={{ height: headerGap, padding: 0, border: "none" }}
+              />
+            </tr>
+          )}
         </thead>
-        <tbody>
+        <tbody className="bg-card border" >
           {virtualizer.getVirtualItems().length > 0 ? (
             <>
               <tr>
@@ -89,20 +104,34 @@ export function VirtualTable<T>({
                     key={row.id}
                     data-index={virtualRow.index}
                     ref={(node) => virtualizer.measureElement(node)}
-                    className={`border-b hover:bg-muted/50 transition-colors ${onRowClick ? "cursor-pointer" : ""}`}
+                    className={`hover:bg-muted/50 transition-colors ${onRowClick ? "cursor-pointer" : ""}`}
+                    style={{
+                      height: rowHeight,
+                      ...(virtualRow.index < data.length - 1 ? {
+                        backgroundImage: "linear-gradient(to left, transparent 2%, var(--color-border) 2%, var(--color-border) 98%, transparent 98%)",
+                        backgroundSize: "100% 1px",
+                        backgroundRepeat: "no-repeat",
+                        backgroundPosition: "bottom",
+                      } : {}),
+                    }}
                     onClick={() => onRowClick?.(row.original)}
                   >
-                    {row.getVisibleCells().map((cell) => (
-                      <td
-                        key={cell.id}
-                        className="p-2 align-middle whitespace-nowrap"
-                      >
-                        {flexRender(
-                          cell.column.columnDef.cell,
-                          cell.getContext()
-                        )}
-                      </td>
-                    ))}
+                    {row.getVisibleCells().map((cell) => {
+                      const meta = cell.column.columnDef.meta as
+                        | { cellClassName?: string }
+                        | undefined;
+                      return (
+                        <td
+                          key={cell.id}
+                          className={`p-2 align-middle whitespace-nowrap overflow-hidden ${meta?.cellClassName ?? ""}`}
+                        >
+                          {flexRender(
+                            cell.column.columnDef.cell,
+                            cell.getContext()
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 );
               })}

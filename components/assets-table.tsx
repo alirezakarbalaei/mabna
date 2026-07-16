@@ -54,18 +54,18 @@ export function AssetsTable() {
 
   return (
     <div className="w-full max-w-5xl mx-auto p-6">
-      {isLoading && <p className="text-sm text-muted-foreground">Loading...</p>}
+      {isLoading && <p className="text-sm text-muted-foreground">درحال بارگزاری...</p>}
       {isError && (
-        <p className="text-sm text-red-500">Failed to load assets.</p>
+        <p className="text-sm text-red-500">خطا در بارگزاری دارایی ها.</p>
       )}
 
       {!isLoading && !isError && (
-        <div className="border rounded-lg overflow-hidden">
           <VirtualTable
             data={rows}
             columns={columns as ColumnDef<AssetRow, unknown>[]}
             rowHeight={44}
             height="calc(100vh - 200px)"
+            headerGap="10px"
             overscan={20}
             onRowClick={(row) =>
               router.push(
@@ -73,7 +73,6 @@ export function AssetsTable() {
               )
             }
           />
-        </div>
       )}
     </div>
   );

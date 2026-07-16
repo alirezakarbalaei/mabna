@@ -13,6 +13,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { CellControl } from "@/components/cell-control";
+import { formatCurrency } from "@/lib/utils";
 
 export default function AssetDetailPage() {
   const params = useParams();
@@ -21,16 +23,16 @@ export default function AssetDetailPage() {
   const { asset, trade, isLoading, isError } = useAssetDetail(id);
 
   return (
-    <div className="flex flex-1 items-start justify-center pt-3 px-4 bg-zinc-50 font-sans dark:bg-black">
+    <div className="flex flex-1 items-start justify-center pt-3 px-4  font-sans bg-background dark:bg-black">
       <div className="w-full max-w-6xl p-6">
         <Breadcrumb>
           <BreadcrumbList>
-            <BreadcrumbItem className="text-blue-500">
+            <BreadcrumbItem className="text-[#096eba]">
               <BreadcrumbLink href="/">لیست دارایی ها</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator>/</BreadcrumbSeparator>
-            <BreadcrumbItem className="text-blue-500">
-              <BreadcrumbPage>
+            <BreadcrumbItem className="text-[#096eba]">
+              <BreadcrumbPage className="text-[#096eba]" >
                 {asset?.value?.trade_symbol ?? id}
               </BreadcrumbPage>
             </BreadcrumbItem>
@@ -38,54 +40,38 @@ export default function AssetDetailPage() {
         </Breadcrumb>
 
         {isLoading && (
-          <p className="text-sm text-muted-foreground">Loading...</p>
+          <p className="text-sm text-muted-foreground">درحال بارگزاری...</p>
         )}
         {isError && (
-          <p className="text-sm text-red-500">Failed to load asset.</p>
+          <p className="text-sm text-red-500">خطا در بارگزاری دارایی.</p>
         )}
 
         {!isLoading && !isError && !asset?.value && (
-          <p className="text-sm text-muted-foreground">Asset not found.</p>
+          <p className="text-sm text-muted-foreground">دارایی یافت نشد.</p>
         )}
 
         {!isLoading && !isError && asset?.value && (
           <>
-            <div className="border rounded-lg p-4 mt-3">
-              <h2 className="font-semibold text-lg border-b pb-2 mb-3">
-                اطلاعات دارایی
-              </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
-                <div>
-                  <span className="text-muted-foreground">نماد: </span>
-                  <span className="font-medium">
+            <div className="border rounded-sm bg-card p-4 mt-3">
+              <div className="flex gap-2 items-center  text-sm">
+                  <h2 className="font-semibold text-lg text-[#247EC1]">
                     {asset.value.trade_symbol}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">نام شرکت: </span>
-                  <span className="font-medium">{asset.value.title}</span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">نماد انگلیسی: </span>
-                  <span className="font-medium">
-                    {asset.value.english_trade_symbol}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">نام انگلیسی: </span>
-                  <span className="font-medium">
-                    {asset.value.english_title ?? "-"}
-                  </span>
-                </div>
+                  </h2>
+                  <CellControl value={43252} locale="fa-IR" />
               </div>
+               <h2 className="text-sm">
+               {asset.value.title}
+              </h2>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3">
-              <div className="border rounded-lg p-4 space-y-3 h-full">
-                <h2 className="font-semibold text-lg border-b pb-2">
-                  اطلاعات معاملات
-                </h2>
+              <div className="h-[300px] overflow-hidden">
+                <div className="p-3 mb-2 border bg-card" >
+                  <h2 className="text-md">
+                    اطلاعات معاملات
+                  </h2>
+                </div>
                 {trade ? (
-                  <>
+                  <div className="border bg-red-card p-3 space-y-2 bg-card " >
                     <DetailRow
                       label="پایانی:"
                       value={trade.close_price?.toLocaleString() ?? "-"}
@@ -93,32 +79,12 @@ export default function AssetDetailPage() {
                     <Separator />
                     <DetailRow
                       label="بیشترین:"
-                      value={
-                        <span
-                          className={
-                            (trade.high_price ?? 0) >= 0
-                              ? "text-green-600"
-                              : "text-red-600"
-                          }
-                        >
-                          %{trade.high_price?.toLocaleString() ?? "-"}
-                        </span>
-                      }
+                      value={trade.high_price?.toLocaleString() ?? "-"}
                     />
                     <Separator />
                     <DetailRow
                       label="کمترین:"
-                      value={
-                        <span
-                          className={
-                            (trade.low_price ?? 0) >= 0
-                              ? "text-green-600"
-                              : "text-red-600"
-                          }
-                        >
-                          {trade.low_price?.toLocaleString() ?? "-"}
-                        </span>
-                      }
+                      value={trade.low_price?.toLocaleString() ?? "-"}
                     />
                     <Separator />
                     <DetailRow
@@ -133,14 +99,14 @@ export default function AssetDetailPage() {
                     <Separator />
                     <DetailRow
                       label="حجم:"
-                      value={trade.volume?.toLocaleString() ?? "-"}
+                      value={formatCurrency(trade.volume)}
                     />
                     <Separator />
                     <DetailRow
                       label="ارزش:"
-                      value={trade.value?.toLocaleString() ?? "-"}
+                      value={formatCurrency(trade.value)}
                     />
-                  </>
+                  </div>
                 ) : (
                   <p className="text-sm text-muted-foreground text-center">
                     داده‌ای یافت نشد.
