@@ -12,5 +12,3 @@ export interface IPAGINATION {
   next_page_url: string
   prev_page_url: string
 }
-
-export type Nullable<T> = T | null

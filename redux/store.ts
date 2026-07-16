@@ -1,12 +1,10 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { setupListeners } from '@reduxjs/toolkit/query'
-import ordersListReducer from './features/orders/ordersListSlice'
 import { apiSlice } from './services/apiSlice'
 
 
 export const store = configureStore({
   reducer: {
-    ordersListManager: ordersListReducer ,
     [apiSlice.reducerPath]: apiSlice.reducer
   },
   middleware: getDefaultMiddleware =>

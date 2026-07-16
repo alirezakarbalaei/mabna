@@ -1,38 +1,45 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
-
+import { useParams } from "next/navigation";
+import { Separator } from "@/components/ui/separator";
+import { useAssetDetail } from "@/hooks/useAssetDetail";
+import { BidasksTable } from "@/components/bidasks-table";
+import { DetailRow } from "@/components/detail-row";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-
-import { useGetAssetDetailQuery } from "@/redux/services/assets/assetsApi";
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 
 export default function AssetDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const id = params.id as string;
 
-  const { data: asset, isLoading, isError } = useGetAssetDetailQuery({ id });
+  const { asset, trade, isLoading, isError } = useAssetDetail(id);
 
   return (
-    <div className="flex flex-1 items-start justify-center py-16 px-4 bg-zinc-50 font-sans dark:bg-black">
-      <div className="w-full max-w-3xl p-6">
-        <button
-          onClick={() => router.back()}
-          className="mb-6 text-sm text-blue-600 hover:underline dark:text-blue-400"
-        >
-          &rarr; بازگشت
-        </button>
+    <div className="flex flex-1 items-start justify-center pt-3 px-4 bg-zinc-50 font-sans dark:bg-black">
+      <div className="w-full max-w-6xl p-6">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem className="text-blue-500">
+              <BreadcrumbLink href="/">لیست دارایی ها</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator>/</BreadcrumbSeparator>
+            <BreadcrumbItem className="text-blue-500">
+              <BreadcrumbPage>
+                {asset?.value?.trade_symbol ?? id}
+              </BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
 
-        <h1 className="text-2xl font-bold mb-6">Asset Detail</h1>
-
-        {isLoading && <p className="text-sm text-muted-foreground">Loading...</p>}
+        {isLoading && (
+          <p className="text-sm text-muted-foreground">Loading...</p>
+        )}
         {isError && (
           <p className="text-sm text-red-500">Failed to load asset.</p>
         )}
@@ -42,90 +49,107 @@ export default function AssetDetailPage() {
         )}
 
         {!isLoading && !isError && asset?.value && (
-          <div className="border rounded-lg overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-40">Field</TableHead>
-                  <TableHead>Value</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <TableRow>
-                  <TableCell className="font-medium">ID</TableCell>
-                  <TableCell>{asset.id}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">Title</TableCell>
-                  <TableCell>{asset.value.title}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">Short Title</TableCell>
-                  <TableCell>{asset.value.short_title}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">Trade Symbol</TableCell>
-                  <TableCell>{asset.value.trade_symbol}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">English Symbol</TableCell>
-                  <TableCell>{asset.value.english_trade_symbol}</TableCell>
-                </TableRow>
-                {asset.value.english_title && (
-                  <TableRow>
-                    <TableCell className="font-medium">English Title</TableCell>
-                    <TableCell>{asset.value.english_title}</TableCell>
-                  </TableRow>
+          <>
+            <div className="border rounded-lg p-4 mt-3">
+              <h2 className="font-semibold text-lg border-b pb-2 mb-3">
+                اطلاعات دارایی
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+                <div>
+                  <span className="text-muted-foreground">نماد: </span>
+                  <span className="font-medium">
+                    {asset.value.trade_symbol}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">نام شرکت: </span>
+                  <span className="font-medium">{asset.value.title}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">نماد انگلیسی: </span>
+                  <span className="font-medium">
+                    {asset.value.english_trade_symbol}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">نام انگلیسی: </span>
+                  <span className="font-medium">
+                    {asset.value.english_title ?? "-"}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3">
+              <div className="border rounded-lg p-4 space-y-3 h-full">
+                <h2 className="font-semibold text-lg border-b pb-2">
+                  اطلاعات معاملات
+                </h2>
+                {trade ? (
+                  <>
+                    <DetailRow
+                      label="پایانی:"
+                      value={trade.close_price?.toLocaleString() ?? "-"}
+                    />
+                    <Separator />
+                    <DetailRow
+                      label="بیشترین:"
+                      value={
+                        <span
+                          className={
+                            (trade.high_price ?? 0) >= 0
+                              ? "text-green-600"
+                              : "text-red-600"
+                          }
+                        >
+                          %{trade.high_price?.toLocaleString() ?? "-"}
+                        </span>
+                      }
+                    />
+                    <Separator />
+                    <DetailRow
+                      label="کمترین:"
+                      value={
+                        <span
+                          className={
+                            (trade.low_price ?? 0) >= 0
+                              ? "text-green-600"
+                              : "text-red-600"
+                          }
+                        >
+                          {trade.low_price?.toLocaleString() ?? "-"}
+                        </span>
+                      }
+                    />
+                    <Separator />
+                    <DetailRow
+                      label="اولین:"
+                      value={trade.open_price?.toLocaleString() ?? "-"}
+                    />
+                    <Separator />
+                    <DetailRow
+                      label="آخرین:"
+                      value={trade.real_close_price?.toLocaleString() ?? "-"}
+                    />
+                    <Separator />
+                    <DetailRow
+                      label="حجم:"
+                      value={trade.volume?.toLocaleString() ?? "-"}
+                    />
+                    <Separator />
+                    <DetailRow
+                      label="ارزش:"
+                      value={trade.value?.toLocaleString() ?? "-"}
+                    />
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center">
+                    داده‌ای یافت نشد.
+                  </p>
                 )}
-                {asset.value.english_short_title && (
-                  <TableRow>
-                    <TableCell className="font-medium">English Short Title</TableCell>
-                    <TableCell>{asset.value.english_short_title}</TableCell>
-                  </TableRow>
-                )}
-                <TableRow>
-                  <TableCell className="font-medium">Entity ID</TableCell>
-                  <TableCell>{asset.entity.id}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">Entity Type</TableCell>
-                  <TableCell>{asset.entity.meta.type}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">State</TableCell>
-                  <TableCell>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        asset.meta.state === "updated"
-                          ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300"
-                          : asset.meta.state === "deleted"
-                            ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300"
-                            : "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-300"
-                      }`}
-                    >
-                      {asset.meta.state}
-                    </span>
-                  </TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">Version</TableCell>
-                  <TableCell>{asset.meta.version}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">Inserted</TableCell>
-                  <TableCell>{asset.meta.insert_date_time}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">Updated</TableCell>
-                  <TableCell>{asset.meta.update_date_time}</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell className="font-medium">Meta Type</TableCell>
-                  <TableCell>{asset.meta.type}</TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
-          </div>
+              </div>
+              <BidasksTable assetId={String(asset.entity.id)} />
+            </div>
+          </>
         )}
       </div>
     </div>

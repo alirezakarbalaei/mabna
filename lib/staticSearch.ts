@@ -1,16 +1,20 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useTransition } from "react";
+import { useDebouncedCallback } from "@/hooks/useDebouncer";
 
 export function useStaticSearch() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
   const query = searchParams.get("q") ?? "";
 
-  const setSearch = useCallback(
+  const isDetailPage = pathname.startsWith("/assets/");
+
+  const applySearch = useCallback(
     (value: string) => {
       const params = new URLSearchParams(searchParams.toString());
       if (value) {
@@ -19,11 +23,17 @@ export function useStaticSearch() {
         params.delete("q");
       }
       startTransition(() => {
-        router.replace(`?${params.toString()}`);
+        if (isDetailPage) {
+          router.push(`/?${params.toString()}`);
+        } else {
+          router.replace(`/?${params.toString()}`);
+        }
       });
     },
-    [router, searchParams]
+    [router, searchParams, isDetailPage]
   );
+
+  const setSearch = useDebouncedCallback(applySearch, 300);
 
   return { query, setSearch, isPending };
 }

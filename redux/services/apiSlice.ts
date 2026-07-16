@@ -1,13 +1,19 @@
 import { fetchBaseQuery } from '@reduxjs/toolkit/query'
 import { createApi } from '@reduxjs/toolkit/query/react'
 
-import type { BaseQueryFn } from '@/types/redux/services/ApiSliceTypes'
+import type { BaseQueryFn, FetchArgs, FetchBaseQueryError, FetchBaseQueryMeta } from '@reduxjs/toolkit/query'
 
 const baseQuery = fetchBaseQuery({
   baseUrl: process.env.NEXT_PUBLIC_API_URL,
-}) as BaseQueryFn
+})
 
-const baseQueryWithAuth: BaseQueryFn = async (args, api, extraOptions) => {
+const baseQueryWithAuth: BaseQueryFn<
+  string | FetchArgs,
+  unknown,
+  FetchBaseQueryError,
+  object,
+  FetchBaseQueryMeta
+> = async (args, api, extraOptions) => {
   const result = await baseQuery(args, api, extraOptions)
 
   if (result?.error) {
