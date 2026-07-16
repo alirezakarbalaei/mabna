@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { buildTradesMap, mergeAssetsRows } from "./useMergedAssetsRows";
+import { buildTradesMap, mergeAssetsRows } from "./useMergedCurrenciesRows";
 import { makeAsset, makeTrade } from "./__testutils__/factories";
-import type { AssetItem } from "@/redux/services/assets/resTypes";
+import type { CurrencyItem } from "@/redux/services/currencies/resTypes";
 import type { TradeItem } from "@/redux/services/trades/resTypes";
 
 describe("buildTradesMap", () => {
@@ -35,10 +35,10 @@ describe("buildTradesMap", () => {
 });
 
 describe("mergeAssetsRows", () => {
-  const assets = [
-    makeAsset({ id: "1", entity: { id: "A", meta: { type: "instrument" } }, value: { title: "فولاد مبارکه", trade_symbol: "فولاد" } as AssetItem["value"] }),
-    makeAsset({ id: "2", entity: { id: "B", meta: { type: "instrument" } }, value: { title: "سهامی", trade_symbol: "سهام" } as AssetItem["value"] }),
-    makeAsset({ id: "3", entity: { id: "C", meta: { type: "instrument" } }, value: { title: "خودرو", trade_symbol: "خودرو" } as AssetItem["value"] }),
+  const currencies = [
+    makeAsset({ id: "1", entity: { id: "A", meta: { type: "instrument" } }, value: { title: "فولاد مبارکه", trade_symbol: "فولاد" } as CurrencyItem["value"] }),
+    makeAsset({ id: "2", entity: { id: "B", meta: { type: "instrument" } }, value: { title: "سهامی", trade_symbol: "سهام" } as CurrencyItem["value"] }),
+    makeAsset({ id: "3", entity: { id: "C", meta: { type: "instrument" } }, value: { title: "خودرو", trade_symbol: "خودرو" } as CurrencyItem["value"] }),
   ];
 
   const tradesMap = new Map([
@@ -47,7 +47,7 @@ describe("mergeAssetsRows", () => {
   ]);
 
   it("merges asset with trade data", () => {
-    const rows = mergeAssetsRows(assets, tradesMap, "");
+    const rows = mergeAssetsRows(currencies, tradesMap, "");
 
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ close_price: 100, trading_value: 5000 });
@@ -55,7 +55,7 @@ describe("mergeAssetsRows", () => {
   });
 
   it("sets null when no trade found", () => {
-    const rows = mergeAssetsRows(assets, tradesMap, "");
+    const rows = mergeAssetsRows(currencies, tradesMap, "");
     const rowC = rows.find((r) => r.entity.id === "C");
 
     expect(rowC?.close_price).toBeNull();
@@ -64,8 +64,8 @@ describe("mergeAssetsRows", () => {
 
   it("sorts by id ascending", () => {
     const unsorted = [
-      makeAsset({ id: "3", entity: { id: "C", meta: { type: "instrument" } }, value: { title: "خودرو", trade_symbol: "خودرو" } as AssetItem["value"] }),
-      makeAsset({ id: "1", entity: { id: "A", meta: { type: "instrument" } }, value: { title: "فولاد", trade_symbol: "فولاد" } as AssetItem["value"] }),
+      makeAsset({ id: "3", entity: { id: "C", meta: { type: "instrument" } }, value: { title: "خودرو", trade_symbol: "خودرو" } as CurrencyItem["value"] }),
+      makeAsset({ id: "1", entity: { id: "A", meta: { type: "instrument" } }, value: { title: "فولاد", trade_symbol: "فولاد" } as CurrencyItem["value"] }),
     ];
 
     const rows = mergeAssetsRows(unsorted, tradesMap, "");
@@ -74,29 +74,29 @@ describe("mergeAssetsRows", () => {
   });
 
   it("filters by trade_symbol", () => {
-    const rows = mergeAssetsRows(assets, tradesMap, "فولاد");
+    const rows = mergeAssetsRows(currencies, tradesMap, "فولاد");
     expect(rows).toHaveLength(1);
     expect(rows[0].value.trade_symbol).toBe("فولاد");
   });
 
   it("filters by title", () => {
-    const rows = mergeAssetsRows(assets, tradesMap, "سهامی");
+    const rows = mergeAssetsRows(currencies, tradesMap, "سهامی");
     expect(rows).toHaveLength(1);
     expect(rows[0].value.title).toBe("سهامی");
   });
 
   it("filter is case-insensitive", () => {
-    const rows = mergeAssetsRows(assets, tradesMap, "فولاد");
+    const rows = mergeAssetsRows(currencies, tradesMap, "فولاد");
     expect(rows).toHaveLength(1);
   });
 
   it("empty search returns all rows", () => {
-    const rows = mergeAssetsRows(assets, tradesMap, "");
+    const rows = mergeAssetsRows(currencies, tradesMap, "");
     expect(rows).toHaveLength(3);
   });
 
   it("search with no matches returns empty", () => {
-    const rows = mergeAssetsRows(assets, tradesMap, "xyz");
+    const rows = mergeAssetsRows(currencies, tradesMap, "xyz");
     expect(rows).toHaveLength(0);
   });
 });

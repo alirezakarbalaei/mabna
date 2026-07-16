@@ -3,11 +3,11 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
 
-import { useGetAssetsQuery } from "@/redux/services/assets/assetsApi";
+import { useGetCurrenciesQuery } from "@/redux/services/currencies/currenciesApi";
 import { useGetTradesQuery } from "@/redux/services/trades/tradesApi";
-import { useMergedAssetsRows, type AssetRow } from "@/hooks/useMergedAssetsRows";
-import { VirtualTable } from "./virtual-table";
-import { CellControl } from "./cell-control";
+import { useMergedCurrenciesRows, type AssetRow } from "@/hooks/useMergedCurrenciesRows";
+import { VirtualTable } from "../../../components/Table/VirtualTable";
+import { CellControl } from "../../../components/Table/CellControl";
 
 const columnHelper = createColumnHelper<AssetRow>();
 
@@ -42,14 +42,14 @@ const columns = [
   }),
 ];
 
-export function AssetsTable() {
-  const { data: assetsData, isLoading, isError } = useGetAssetsQuery();
+export function CurrenciesTable() {
+  const { data: CurrenciesData, isLoading, isError } = useGetCurrenciesQuery();
   const { data: tradesData } = useGetTradesQuery();
   const router = useRouter();
   const searchParams = useSearchParams();
   const search = searchParams.get("q") ?? "";
 
-  const rows = useMergedAssetsRows(assetsData, tradesData, search);
+  const rows = useMergedCurrenciesRows(CurrenciesData, tradesData, search);
 
 
   return (
@@ -67,11 +67,12 @@ export function AssetsTable() {
             height="calc(100vh - 200px)"
             headerGap="10px"
             overscan={20}
-            onRowClick={(row) =>
-              router.push(
-                `/assets/${row.id}${searchParams.toString() ? `?${searchParams.toString()}` : ""}`
-              )
-            }
+            onRowClick={(row) => {
+              const params = new URLSearchParams(searchParams.toString());
+              params.delete("prev_asset");
+              const qs = params.toString();
+              router.push(`/currencies/${row.id}${qs ? `?${qs}` : ""}`);
+            }}
           />
       )}
     </div>

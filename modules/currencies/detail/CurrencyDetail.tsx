@@ -2,9 +2,9 @@
 
 import { useParams } from "next/navigation";
 import { Separator } from "@/components/ui/separator";
-import { useAssetDetail } from "@/hooks/useAssetDetail";
-import { BidasksTable } from "@/components/bidasks-table";
-import { DetailRow } from "@/components/detail-row";
+import { useCurrencyDetail } from "@/hooks/useCurrencyDetail";
+import { BidasksTable } from "@/modules/currencies/components/BidasksTable";
+import { DetailRow } from "@/modules/currencies/components/DetailRow";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -13,14 +13,14 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { CellControl } from "@/components/cell-control";
-import { formatCurrency } from "@/lib/utils";
+import { CellControl } from "@/components/Table/CellControl";
+import { formatCurrency } from "@/utils/currenciesModifiers";
 
-export default function AssetDetailPage() {
+export default function CurrencyDetail() {
   const params = useParams();
   const id = params.id as string;
 
-  const { asset, trade, isLoading, isError } = useAssetDetail(id);
+  const { currency, trade, isLoading, isError } = useCurrencyDetail(id);
 
   return (
     <div className="flex flex-1 items-start justify-center pt-3 px-4  font-sans bg-background dark:bg-black">
@@ -28,12 +28,12 @@ export default function AssetDetailPage() {
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem className="text-[#096eba]">
-              <BreadcrumbLink href="/">لیست دارایی ها</BreadcrumbLink>
+              <BreadcrumbLink href="/currencies">لیست دارایی ها</BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator>/</BreadcrumbSeparator>
             <BreadcrumbItem className="text-[#096eba]">
               <BreadcrumbPage className="text-[#096eba]" >
-                {asset?.value?.trade_symbol ?? id}
+                {currency?.value?.trade_symbol ?? id}
               </BreadcrumbPage>
             </BreadcrumbItem>
           </BreadcrumbList>
@@ -46,21 +46,23 @@ export default function AssetDetailPage() {
           <p className="text-sm text-red-500">خطا در بارگزاری دارایی.</p>
         )}
 
-        {!isLoading && !isError && !asset?.value && (
+        {!isLoading && !isError && !currency?.value && (
           <p className="text-sm text-muted-foreground">دارایی یافت نشد.</p>
         )}
 
-        {!isLoading && !isError && asset?.value && (
+        {!isLoading && !isError && currency?.value && (
           <>
             <div className="border rounded-sm bg-card p-4 mt-3">
-              <div className="flex gap-2 items-center  text-sm">
+              <div className="flex gap-2 items-center  text-sm" >
                   <h2 className="font-semibold text-lg text-[#247EC1]">
-                    {asset.value.trade_symbol}
+                    {currency.value.trade_symbol}
                   </h2>
-                  <CellControl value={43252} locale="fa-IR" />
+                  <span dir="ltr">
+                    <CellControl value={formatCurrency(trade?.volume ?? 0)} locale="fa-IR" />
+                  </span>
               </div>
                <h2 className="text-sm">
-               {asset.value.title}
+               {currency.value.title}
               </h2>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3">
@@ -113,7 +115,7 @@ export default function AssetDetailPage() {
                   </p>
                 )}
               </div>
-              <BidasksTable assetId={String(asset.entity.id)} />
+              <BidasksTable assetId={String(currency.entity.id)} />
             </div>
           </>
         )}

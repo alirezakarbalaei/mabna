@@ -1,10 +1,10 @@
 import { useMemo } from "react";
-import { useGetAssetsQuery } from "@/redux/services/assets/assetsApi";
+import { useGetCurrenciesQuery } from "@/redux/services/currencies/currenciesApi";
 import { useGetTradesQuery } from "@/redux/services/trades/tradesApi";
-import type { AssetItem } from "@/redux/services/assets/resTypes";
+import type { CurrencyItem } from "@/redux/services/currencies/resTypes";
 import type { TradeItem } from "@/redux/services/trades/resTypes";
 
-export function findAssetById(items: AssetItem[], id: string): AssetItem | null {
+export function findCurrencyById(items: CurrencyItem[], id: string): CurrencyItem | null {
   return items.find((item) => String(item.id) === id) ?? null;
 }
 
@@ -15,26 +15,26 @@ export function findTradeByEntityId(
   return items.find((item) => String(item.entity.id) === entityId) ?? null;
 }
 
-export function useAssetDetail(id: string) {
+export function useCurrencyDetail(id: string) {
   const {
     data: assetsData,
     isLoading,
     isError,
-  } = useGetAssetsQuery();
+  } = useGetCurrenciesQuery();
   const { data: tradesData } = useGetTradesQuery();
 
-  const asset = useMemo(
-    () => findAssetById(assetsData?.items ?? [], id),
+  const currency = useMemo(
+    () => findCurrencyById(assetsData?.items ?? [], id),
     [assetsData, id]
   );
 
   const trade = useMemo(() => {
-    if (!asset) return null;
+    if (!currency) return null;
     return findTradeByEntityId(
       tradesData?.items ?? [],
-      asset.entity.id
+      currency.entity.id
     )?.value ?? null;
-  }, [tradesData, asset]);
+  }, [tradesData, currency]);
 
-  return { asset, trade, isLoading, isError };
+  return { currency, trade, isLoading, isError };
 }

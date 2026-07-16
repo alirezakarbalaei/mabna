@@ -1,4 +1,4 @@
-import type { AssetItem } from "@/redux/services/assets/resTypes";
+import type { AssetItem } from "@/redux/services/currencies/resTypes";
 import type { TradeItem } from "@/redux/services/trades/resTypes";
 
 export function makeAsset(overrides: Partial<AssetItem> = {}): AssetItem {

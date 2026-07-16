@@ -1,30 +1,30 @@
 import { describe, it, expect } from "vitest";
-import { findAssetById, findTradeByEntityId } from "./useAssetDetail";
+import { findCurrencyById, findTradeByEntityId } from "./useCurrencyDetail";
 import { makeAsset, makeTrade } from "./__testutils__/factories";
 
-describe("findAssetById", () => {
-  const assets = [
+describe("findCurrencyById", () => {
+  const currencies = [
     makeAsset({ id: "1", entity: { id: "A", meta: { type: "instrument" } } }),
     makeAsset({ id: "2", entity: { id: "B", meta: { type: "instrument" } } }),
     makeAsset({ id: "3", entity: { id: "C", meta: { type: "instrument" } } }),
   ];
 
   it("returns asset matching string id", () => {
-    const result = findAssetById(assets, "2");
+    const result = findCurrencyById(currencies, "2");
     expect(result?.id).toBe("2");
     expect(result?.entity.id).toBe("B");
   });
 
   it("returns null when no match", () => {
-    expect(findAssetById(assets, "99")).toBeNull();
+    expect(findCurrencyById(currencies, "99")).toBeNull();
   });
 
   it("returns null for empty array", () => {
-    expect(findAssetById([], "1")).toBeNull();
+    expect(findCurrencyById([], "1")).toBeNull();
   });
 
   it("matches numeric id passed as string", () => {
-    expect(findAssetById(assets, "1")).not.toBeNull();
+    expect(findCurrencyById(currencies, "1")).not.toBeNull();
   });
 });
 

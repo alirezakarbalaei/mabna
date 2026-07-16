@@ -6,8 +6,8 @@
 
 # Test info
 
-- Name: hooks/useMergedAssetsRows.spec.ts >> useMergedAssetsRows — merged data + search + sort >> rows are sorted by id ascending
-- Location: hooks/useMergedAssetsRows.spec.ts:33:7
+- Name: hooks/useMergedCurrenciesRows.spec.ts >> useMergedCurrenciesRows — merged data + search + sort >> rows are sorted by id ascending
+- Location: hooks/useMergedCurrenciesRows.spec.ts:33:7
 
 # Error details
 
@@ -29,7 +29,7 @@ Call log:
 ```ts
   1  | import { test, expect } from "@playwright/test";
   2  | 
-  3  | test.describe("useMergedAssetsRows — merged data + search + sort", () => {
+  3  | test.describe("useMergedCurrenciesRows — merged data + search + sort", () => {
   4  |   test.beforeEach(async ({ page }) => {
   5  |     await page.goto("/");
 > 6  |     await page.waitForSelector("table tbody tr", { timeout: 15_000 });

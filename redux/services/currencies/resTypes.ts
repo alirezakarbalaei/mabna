@@ -1,6 +1,6 @@
 import type { EntityRef, ItemMeta, ListResponse } from "@/types";
 
-export type AssetItem = {
+export type CurrencyItem = {
   id: string;
   entity: EntityRef;
   type: string;
@@ -15,4 +15,4 @@ export type AssetItem = {
   meta: ItemMeta;
 };
 
-export type AssetListResponse = ListResponse<AssetItem>;
+export type CurrencyListResponse = ListResponse<CurrencyItem>;

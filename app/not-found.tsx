@@ -65,7 +65,7 @@ export default function NotFound() {
             بازگشت
           </button>
           <Link
-            href="/"
+            href="/currencies"
             className={buttonVariants({ size: "lg" })}
           >
             لیست دارایی ها

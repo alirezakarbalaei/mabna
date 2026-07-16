@@ -5,8 +5,8 @@ import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
 import { useGetBidAsksQuery } from "@/redux/services/bidasks/bidasksApi";
 import type { BidAskOrder } from "@/redux/services/bidasks/resTypes";
 import { useExtractBidaskOrders } from "@/hooks/useExtractBidaskOrders";
-import { VirtualTable } from "./virtual-table";
-import { CellControl } from "./cell-control";
+import { VirtualTable } from "../../../components/Table/VirtualTable";
+import { CellControl } from "../../../components/Table/CellControl";
 
 const columnHelper = createColumnHelper<BidAskOrder>();
 

@@ -1,8 +1,8 @@
 import { useMemo } from "react";
-import type { AssetItem, AssetListResponse } from "@/redux/services/assets/resTypes";
+import type { CurrencyItem, CurrencyListResponse } from "@/redux/services/currencies/resTypes";
 import type { TradeItem, TradeListResponse } from "@/redux/services/trades/resTypes";
 
-export type AssetRow = AssetItem & {
+export type AssetRow = CurrencyItem & {
   close_price: number | null;
   trading_value: number | null;
 };
@@ -21,12 +21,12 @@ export function buildTradesMap(trades: TradeItem[]): Map<string, TradeEntry> {
 }
 
 export function mergeAssetsRows(
-  assets: AssetItem[],
+  currencies: CurrencyItem[],
   tradesMap: Map<string, TradeEntry>,
   search: string
 ): AssetRow[] {
   const query = search.trim().toLowerCase();
-  return assets
+  return currencies
     .map((asset) => {
       const trade = tradesMap.get(asset.entity.id);
       return {
@@ -45,8 +45,8 @@ export function mergeAssetsRows(
     .sort((a, b) => Number(a.id) - Number(b.id));
 }
 
-export function useMergedAssetsRows(
-  assetsData: AssetListResponse | undefined,
+export function useMergedCurrenciesRows(
+  assetsData: CurrencyListResponse | undefined,
   tradesData: TradeListResponse | undefined,
   search: string
 ): AssetRow[] {
